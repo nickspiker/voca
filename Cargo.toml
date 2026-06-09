@@ -1,0 +1,15 @@
+[package]
+name = "voca"
+version = "0.0.0"
+edition = "2024"
+description = "Base-3177 numeral system using a curated, pronunciation-distinct English word list — a number codec optimized for the human voice."
+license = "MIT"
+repository = "https://github.com/nickspiker/voca"
+readme = "README.md"
+keywords = ["encoding", "wordlist", "phonetic", "bignum", "voice"]
+categories = ["encoding", "no-std"]
+
+[dependencies]
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
