@@ -2,7 +2,7 @@ use num_bigint::BigUint;
 use voca::{FULL, VOICE};
 
 fn main() {
-    println!("Same values rendered through FULL (3177) vs VOICE (510):\n");
+    println!("Same values rendered thru FULL (3177) vs VOICE (510):\n");
     println!("{:>20}  {:<55}  VOICE", "value", "FULL");
     println!("{}", "-".repeat(140));
     for &n in &[

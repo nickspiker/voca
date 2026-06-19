@@ -1,3 +1,5 @@
+![voca](voca.webp)
+
 # voca
 
 A base-N numeral system using curated, pronunciation-distinct English word lists. Number in → words out, words in → number out. Two alphabets ship: a dense one for storage and a memorable one for voice.
@@ -173,6 +175,12 @@ Both alphabets come from the same curation pipeline ([wordsort](https://github.c
 ## Used by
 
 - [ihi](https://crates.io/crates/ihi) — device identifiers and authorization tokens.
+
+## Terminology
+
+*voca* (from Latin *vocābulum*, a word) turns numbers into pronounceable words and back. It is the stack's human-channel encoding: custodes reads *voca* phrases to custodians over the phone, and identity values surface as *voca* wherever a human must speak or compare them. The wider identity vocabulary (*ihi*, *ira*, *wairua*, *whakaira*) lives in the cross-stack glossary: `GLOSSARY.md` in the ferros repo.
+
+---
 
 ## License
 
