@@ -1,6 +1,6 @@
 [package]
 name = "voca"
-version = "0.0.0"
+version = "0.0.1"
 edition = "2024"
 description = "Base-3177 numeral system using a curated, pronunciation-distinct English word list — a number codec optimized for the human voice."
 license = "MIT"
@@ -9,7 +9,12 @@ readme = "README.md"
 keywords = ["encoding", "wordlist", "phonetic", "bignum", "voice"]
 categories = ["encoding", "no-std"]
 
+[features]
+default = ["std"]
+# `std` adds only the `std::error::Error` impl for DecodeError; everything else is `core` + `alloc`.
+std = ["num-bigint/std", "num-integer/std", "num-traits/std"]
+
 [dependencies]
-num-bigint = "0.4"
-num-integer = "0.1"
-num-traits = "0.2"
+num-bigint = { version = "0.4", default-features = false }
+num-integer = { version = "0.1", default-features = false }
+num-traits = { version = "0.2", default-features = false }

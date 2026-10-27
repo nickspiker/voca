@@ -2,13 +2,21 @@
 #![allow(clippy::large_const_arrays)]
 // The Levenshtein init loops index a fresh Vec by an integer range; iter_mut().enumerate() is more idiomatic but less readable here.
 #![allow(clippy::needless_range_loop)]
+// `no_std` + `alloc` without the `std` feature (ferros's Photon client shows pairing words on a bare-metal phone, 2026-10-26); `std` only adds the `Error` impl.
+#![cfg_attr(not(feature = "std"), no_std)]
 
 //! voca — base-N numeral systems using curated, pronunciation-distinct English word lists. Two alphabets ship: the full 3177-word [`FULL`] for dense storage/copy-paste, and the 510-word [`VOICE`] for one-shot voice transmission where listener-side recall accuracy matters more than per-payload airtime.
 //!
 //! Free functions ([`encode`], [`decode`], etc.) default to [`FULL`]. Use [`VOICE`]`.encode(...)` etc. explicitly for the smaller alphabet.
 
+extern crate alloc;
+
 mod pronunciations;
 mod wordlist;
+
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
 
 pub use pronunciations::PRONUNCIATIONS;
 pub use wordlist::WORDLIST;
@@ -246,8 +254,8 @@ pub enum DecodeError {
     UnknownToken(String),
 }
 
-impl std::fmt::Display for DecodeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             DecodeError::Empty => write!(f, "no tokens in input"),
             DecodeError::UnknownToken(t) => write!(f, "unknown token: {t:?}"),
@@ -255,6 +263,7 @@ impl std::fmt::Display for DecodeError {
     }
 }
 
+#[cfg(feature = "std")]
 impl std::error::Error for DecodeError {}
 
 #[derive(Debug, Clone, PartialEq)]
@@ -300,7 +309,7 @@ fn tokenize(s: &str) -> Vec<Vec<u8>> {
     let mut current: Vec<u8> = Vec::new();
     for &b in bytes {
         if b.is_ascii_uppercase() && !current.is_empty() {
-            tokens.push(std::mem::take(&mut current));
+            tokens.push(core::mem::take(&mut current));
         }
         current.push(b.to_ascii_lowercase());
     }
