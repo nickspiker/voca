@@ -36,15 +36,104 @@ pub const BASE: usize = FULL.base();
 
 /// A base-N numeral codec bound to a specific alphabet + pronunciation table.
 ///
-/// `voca` ships two codecs as `pub const`s: [`FULL`] (3177 words, dense) and [`VOICE`] (510 words, memorable). You can construct your own [`Codec`] over any `&'static [&'static [u8]]` slice if you want a different alphabet, but the bundled ones are the curated, frozen choices.
+/// `voca` ships two codecs as `pub const`s: [`FULL`] (3177 words, dense) and [`VOICE`] (510 words, memorable). A custom alphabet goes thru [`Codec::try_new`] (or [`Codec::new`] in a `const`), which refuses anything the encoder's invariants do not hold for; the bundled ones are the curated, frozen choices.
+///
+/// The fields are private on purpose: `encode` builds its `String` without a UTF-8 check, which is sound only because every alphabet byte passed the constructor's `a-z` check (LIB-15, 2026-11-03).
+#[derive(Clone, Copy)]
 pub struct Codec {
-    /// The digit alphabet. Index `i` is the digit value `i` in base `alphabet.len()`. ASCII lowercase bytes only.
-    pub alphabet: &'static [&'static [u8]],
-    /// Per-word CMU ARPAbet pronunciations, one entry per `alphabet` entry. Used by [`Codec::nearest`] for phonetic-similarity scoring.
-    pub pronunciations: &'static [&'static [u8]],
+    /// The digit alphabet. Index `i` is the digit value `i` in base `alphabet.len()`. Every word is non-empty ASCII lowercase `a-z`, checked at construction.
+    alphabet: &'static [&'static [u8]],
+    /// Per-word CMU ARPAbet pronunciations, one entry per `alphabet` entry (at least as many entries as words, checked at construction). Used by [`Codec::nearest`] for phonetic-similarity scoring.
+    pronunciations: &'static [&'static [u8]],
 }
 
+/// Why [`Codec::try_new`] refused an alphabet.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodecError {
+    /// Fewer than two words: base 0 divides by zero and base 1 never terminates in `encode_to_indices`.
+    TooFewWords,
+    /// The word at `index` is empty, so it has no first letter to capitalise.
+    EmptyWord { index: usize },
+    /// The word at `index` holds a byte outside ASCII `a-z` (a non-UTF-8 byte would make `encode` unsound, an uppercase letter would split as two tokens in `tokenize`).
+    NotLowercaseAscii { index: usize },
+    /// Fewer pronunciations than words: [`Codec::nearest`] indexes the pronunciation table by word index.
+    PronunciationsShort { words: usize, pronunciations: usize },
+}
+
+impl core::fmt::Display for CodecError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            CodecError::TooFewWords => write!(f, "a codec needs at least two words"),
+            CodecError::EmptyWord { index } => write!(f, "word {index} is empty"),
+            CodecError::NotLowercaseAscii { index } => write!(f, "word {index} is not ASCII a-z"),
+            CodecError::PronunciationsShort { words, pronunciations } => {
+                write!(f, "{pronunciations} pronunciations for {words} words")
+            }
+        }
+    }
+}
+
+#[cfg(feature = "std")]
+impl std::error::Error for CodecError {}
+
 impl Codec {
+    /// Build a codec over a custom alphabet, checking every invariant the encoder relies on: at least two words, every word non-empty ASCII `a-z`, and a pronunciation entry for every word.
+    pub const fn try_new(
+        alphabet: &'static [&'static [u8]],
+        pronunciations: &'static [&'static [u8]],
+    ) -> Result<Codec, CodecError> {
+        if alphabet.len() < 2 {
+            return Err(CodecError::TooFewWords);
+        }
+        if pronunciations.len() < alphabet.len() {
+            return Err(CodecError::PronunciationsShort {
+                words: alphabet.len(),
+                pronunciations: pronunciations.len(),
+            });
+        }
+        let mut index = 0;
+        while index < alphabet.len() {
+            let word = alphabet[index];
+            if word.is_empty() {
+                return Err(CodecError::EmptyWord { index });
+            }
+            let mut at = 0;
+            while at < word.len() {
+                if !word[at].is_ascii_lowercase() {
+                    return Err(CodecError::NotLowercaseAscii { index });
+                }
+                at += 1;
+            }
+            index += 1;
+        }
+        Ok(Codec { alphabet, pronunciations })
+    }
+
+    /// [`try_new`](Self::try_new) for a `const` item: an alphabet that fails the checks is a compile error there, a panic at runtime.
+    pub const fn new(
+        alphabet: &'static [&'static [u8]],
+        pronunciations: &'static [&'static [u8]],
+    ) -> Codec {
+        match Codec::try_new(alphabet, pronunciations) {
+            Ok(codec) => codec,
+            Err(CodecError::TooFewWords) => panic!("voca: a codec needs at least two words"),
+            Err(CodecError::EmptyWord { .. }) => panic!("voca: an alphabet word is empty"),
+            Err(CodecError::NotLowercaseAscii { .. }) => panic!("voca: an alphabet word is not ASCII a-z"),
+            Err(CodecError::PronunciationsShort { .. }) => panic!("voca: fewer pronunciations than words"),
+        }
+    }
+
+    /// The digit alphabet: index `i` is the digit value `i`.
+    pub const fn alphabet(&self) -> &'static [&'static [u8]] {
+        self.alphabet
+    }
+
+    /// The pronunciation table, one entry per alphabet word (it may run longer than the alphabet, as [`VOICE`]'s is a prefix of [`FULL`]'s words).
+    pub const fn pronunciations(&self) -> &'static [&'static [u8]] {
+        self.pronunciations
+    }
+
     /// Number of words in this codec's alphabet (the encoding base).
     pub const fn base(&self) -> usize {
         self.alphabet.len()
@@ -59,7 +148,7 @@ impl Codec {
             buf.push(w[0].to_ascii_uppercase());
             buf.extend_from_slice(&w[1..]);
         }
-        // SAFETY: alphabet bytes are ASCII a-z, ascii_uppercase keeps them ASCII.
+        // SAFETY: the fields are private and `try_new` is the only constructor, and it accepts a word only if every byte is ASCII `a-z` and the word is non-empty, so `w[0]` exists and `to_ascii_uppercase` maps it inside ASCII; a buffer of ASCII bytes is valid UTF-8.
         unsafe { String::from_utf8_unchecked(buf) }
     }
 
@@ -73,7 +162,7 @@ impl Codec {
             }
             buf.extend_from_slice(self.alphabet[idx]);
         }
-        // SAFETY: alphabet bytes are ASCII plus space separators.
+        // SAFETY: every alphabet byte is ASCII `a-z` by the `try_new` check (the only constructor, fields private) and the separator is an ASCII space; a buffer of ASCII bytes is valid UTF-8.
         unsafe { String::from_utf8_unchecked(buf) }
     }
 
@@ -92,7 +181,7 @@ impl Codec {
                     acc += BigUint::from(i as u32);
                 }
                 None => {
-                    // SAFETY: tokens are ASCII per tokenize().
+                    // SAFETY: `tokenize` splits the bytes of a `&str` only at ASCII bytes (whitespace or an uppercase letter) and lowercases only ASCII bytes, and an ASCII byte never sits inside a multi-byte UTF-8 sequence, so every token is a valid UTF-8 slice of the input (not necessarily ASCII: a non-ASCII word reaches this error path intact).
                     let s = unsafe { String::from_utf8_unchecked(tok.clone()) };
                     return Err(DecodeError::UnknownToken(s));
                 }
@@ -115,7 +204,7 @@ impl Codec {
                 Some(i) => i,
                 None => {
                     let m = self.nearest_bytes(tok);
-                    // SAFETY: ASCII per tokenize().
+                    // SAFETY: as in `decode`, `tokenize` cuts a `&str` only at ASCII bytes and lowercases only ASCII bytes, so the token is valid UTF-8.
                     let input_str = unsafe { String::from_utf8_unchecked(tok.clone()) };
                     subs.push(Substitution {
                         input: input_str,
@@ -203,16 +292,10 @@ impl Codec {
 // ============================================================================
 
 /// Full 3177-word alphabet. Dense (~11.6 bits/word), best for storage, copy-paste, and any channel where the reader has the written form in hand.
-pub const FULL: Codec = Codec {
-    alphabet: &WORDLIST,
-    pronunciations: &PRONUNCIATIONS,
-};
+pub const FULL: Codec = Codec::new(&WORDLIST, &PRONUNCIATIONS);
 
 /// Voice-curated 510-word alphabet (first 510 entries of [`WORDLIST`], ending at `crimson`). Every word is short, common, and unambiguously spellable from sound. Less dense (~9 bits/word) but lower transcription error rate when spoken aloud.
-pub const VOICE: Codec = Codec {
-    alphabet: WORDLIST.split_at(VOICE_LEN).0,
-    pronunciations: PRONUNCIATIONS.split_at(VOICE_LEN).0,
-};
+pub const VOICE: Codec = Codec::new(WORDLIST.split_at(VOICE_LEN).0, PRONUNCIATIONS.split_at(VOICE_LEN).0);
 
 // ============================================================================
 // Free-function defaults — delegate to FULL
@@ -479,4 +562,53 @@ fn levenshtein_slice<F: Fn(&[u8], &[u8]) -> f64>(
 fn max_distance(l1: usize, l2: usize, max_sub: f64) -> f64 {
     let (mx, mn) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
     (mx - mn) as f64 + mn as f64 * max_sub
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PRON: &[&[u8]] = &[b"K IH1 D", b"W ER1 K", b"OW1 D D"];
+
+    /// LIB-15: a `Codec` can only be built thru the checked constructor, so an alphabet that would make `encode` build a non-UTF-8 `String`, divide by zero, loop forever, or index past the pronunciation table is refused before any of that code can run.
+    #[test]
+    fn bad_alphabets_are_refused_at_construction() {
+        let non_utf8: &[&[u8]] = &[b"\xff", b"work"];
+        assert_eq!(Codec::try_new(non_utf8, PRON).err(), Some(CodecError::NotLowercaseAscii { index: 0 }));
+        let uppercase: &[&[u8]] = &[b"kid", b"Work"];
+        assert_eq!(Codec::try_new(uppercase, PRON).err(), Some(CodecError::NotLowercaseAscii { index: 1 }));
+        let empty_word: &[&[u8]] = &[b"kid", b""];
+        assert_eq!(Codec::try_new(empty_word, PRON).err(), Some(CodecError::EmptyWord { index: 1 }));
+        let none: &[&[u8]] = &[];
+        assert_eq!(Codec::try_new(none, PRON).err(), Some(CodecError::TooFewWords));
+        let one: &[&[u8]] = &[b"kid"];
+        assert_eq!(Codec::try_new(one, PRON).err(), Some(CodecError::TooFewWords));
+        let three: &[&[u8]] = &[b"kid", b"work", b"odd"];
+        let short: &[&[u8]] = &[b"K IH1 D"];
+        assert_eq!(
+            Codec::try_new(three, short).err(),
+            Some(CodecError::PronunciationsShort { words: 3, pronunciations: 1 })
+        );
+    }
+
+    /// A custom alphabet that passes the checks encodes and decodes like the bundled ones, and the bundled ones pass the same checks (they are built thru `Codec::new` at compile time).
+    #[test]
+    fn checked_codec_round_trips() {
+        let three: &[&[u8]] = &[b"kid", b"work", b"odd"];
+        let codec = Codec::try_new(three, PRON).unwrap();
+        assert_eq!(codec.base(), 3);
+        assert_eq!(codec.encode(5u32), "WorkOdd");
+        assert_eq!(codec.encode_spaced(5u32), "work odd");
+        assert_eq!(codec.decode("WorkOdd").unwrap(), BigUint::from(5u32));
+        assert_eq!(codec.alphabet(), three);
+        assert_eq!(codec.pronunciations(), PRON);
+        assert!(Codec::try_new(FULL.alphabet(), FULL.pronunciations()).is_ok());
+        assert_eq!(VOICE.base(), VOICE_LEN);
+    }
+
+    /// The decode-side unchecked conversions rely on tokens being valid UTF-8, not ASCII: a non-ASCII word must come back intact in the error.
+    #[test]
+    fn non_ascii_token_survives_into_the_error() {
+        assert_eq!(decode("Kidé"), Err(DecodeError::UnknownToken("kidé".to_string())));
+    }
 }

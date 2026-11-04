@@ -53,12 +53,13 @@ A spoken syllable's information density depends on how big the receiver's alphab
 ## API
 
 ```rust
-pub struct Codec {
-    pub alphabet:       &'static [&'static [u8]],
-    pub pronunciations: &'static [&'static [u8]],
-}
+pub struct Codec { /* private: alphabet + pronunciations, checked at construction */ }
 
 impl Codec {
+    pub const fn try_new(alphabet: &'static [&'static [u8]], pronunciations: &'static [&'static [u8]]) -> Result<Codec, CodecError>;
+    pub const fn new(alphabet: &'static [&'static [u8]], pronunciations: &'static [&'static [u8]]) -> Codec; // panics (a compile error in a const) where try_new errs
+    pub const fn alphabet(&self) -> &'static [&'static [u8]];
+    pub const fn pronunciations(&self) -> &'static [&'static [u8]];
     pub const fn base(&self) -> usize;
 
     pub fn encode(&self, n: impl Into<BigUint>) -> String;        // PascalCase
@@ -170,7 +171,7 @@ Both alphabets come from the same curation pipeline ([wordsort](https://github.c
 - **English-only.** No internationalization. A future alternate alphabet (with a major version bump) could swap the words; the current alphabets are frozen forever to preserve issued codes.
 - **Information density vs. word familiarity is a Pareto trade.** That's why there are two alphabets, not one.
 - **Not a checksum, not a cipher.** `voca` is `to_str_radix(N)` with words as digit symbols. It carries no cryptographic guarantees. Pair with hashing, signing, or ECC as your application requires.
-- **Custom alphabets are allowed** — you can construct your own `Codec` over any `&'static [&'static [u8]]` slice — but the bundled `FULL` and `VOICE` are the curated, frozen choices. Custom alphabets have whatever properties you give them.
+- **Custom alphabets are allowed** — `Codec::try_new` (or `Codec::new` in a `const`) builds one over your own `&'static [&'static [u8]]` slices, refusing anything that is not at least two non-empty ASCII `a-z` words with a pronunciation each — but the bundled `FULL` and `VOICE` are the curated, frozen choices. Custom alphabets have whatever properties you give them.
 
 ## Used by
 

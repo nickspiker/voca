@@ -133,16 +133,16 @@ fn voice_has_expected_size() {
 #[test]
 fn voice_alphabet_ends_at_crimson() {
     // The voice list is the curated short alphabet ending at "crimson".
-    assert_eq!(VOICE.alphabet[VOICE_LEN - 1], b"crimson");
+    assert_eq!(VOICE.alphabet()[VOICE_LEN - 1], b"crimson");
     // And the word after it (first in the tail) is "odd".
-    assert_eq!(FULL.alphabet[VOICE_LEN], b"odd");
+    assert_eq!(FULL.alphabet()[VOICE_LEN], b"odd");
 }
 
 #[test]
 fn voice_shares_first_510_with_full() {
     for i in 0..VOICE_LEN {
-        assert_eq!(VOICE.alphabet[i], FULL.alphabet[i]);
-        assert_eq!(VOICE.pronunciations[i], FULL.pronunciations[i]);
+        assert_eq!(VOICE.alphabet()[i], FULL.alphabet()[i]);
+        assert_eq!(VOICE.pronunciations()[i], FULL.pronunciations()[i]);
     }
 }
 
