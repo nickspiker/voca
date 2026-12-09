@@ -2,10 +2,10 @@
 #![allow(clippy::large_const_arrays)]
 // The Levenshtein init loops index a fresh Vec by an integer range; iter_mut().enumerate() is more idiomatic but less readable here.
 #![allow(clippy::needless_range_loop)]
-// `no_std` + `alloc` without the `std` feature (ferros's Photon client shows pairing words on a bare-metal phone, 2026-10-26); `std` only adds the `Error` impl.
+// `no_std` + `alloc` without the `std` feature (ferros's Photon client shows pairing words on a bare-metal device, 2026-10-26); `std` only adds the `Error` impl.
 #![cfg_attr(not(feature = "std"), no_std)]
 
-//! voca — base-N numeral systems using curated, pronunciation-distinct English word lists. Two alphabets ship: the full 3177-word [`FULL`] for dense storage/copy-paste, and the 510-word [`VOICE`] for one-shot voice transmission where listener-side recall accuracy matters more than per-payload airtime.
+//! voca: base-N numeral systems using curated, pronunciation-distinct English word lists. Two alphabets ship: the full 3177-word [`FULL`] for dense storage/copy-paste, and the 510-word [`VOICE`] for one-shot voice transmission where listener-side recall accuracy matters more than per-payload airtime.
 //!
 //! Free functions ([`encode`], [`decode`], etc.) default to [`FULL`]. Use [`VOICE`]`.encode(...)` etc. explicitly for the smaller alphabet.
 
@@ -24,7 +24,7 @@ pub use wordlist::WORDLIST;
 use num_bigint::BigUint;
 use num_traits::Zero;
 
-/// Length of the [`VOICE`] alphabet — the first 510 entries of [`WORDLIST`], ending at `crimson`. Cut at the natural quality boundary in the wordsort/wordscreen curation: everything beyond this index is longer, rarer, and harder to spell from sound alone.
+/// Length of the [`VOICE`] alphabet: the first 510 entries of [`WORDLIST`], ending at `crimson`. Cut at the natural quality boundary in the wordsort/wordscreen curation: everything beyond this index is longer, rarer, and harder to spell from sound alone.
 pub const VOICE_LEN: usize = 510;
 
 /// Convenience alias for the full alphabet's size (3177).
@@ -298,7 +298,7 @@ pub const FULL: Codec = Codec::new(&WORDLIST, &PRONUNCIATIONS);
 pub const VOICE: Codec = Codec::new(WORDLIST.split_at(VOICE_LEN).0, PRONUNCIATIONS.split_at(VOICE_LEN).0);
 
 // ============================================================================
-// Free-function defaults — delegate to FULL
+// Free-function defaults: delegate to FULL
 // ============================================================================
 
 /// Encode using the [`FULL`] alphabet. Shorthand for `FULL.encode(n)`.

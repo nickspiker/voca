@@ -2,7 +2,7 @@
 name = "voca"
 version = "0.0.1"
 edition = "2024"
-description = "Base-3177 numeral system using a curated, pronunciation-distinct English word list — a number codec optimized for the human voice."
+description = "Base-3177 numeral system using a curated, pronunciation-distinct English word list: a number codec optimized for the human voice."
 license = "MIT"
 repository = "https://github.com/nickspiker/voca"
 readme = "README.md"
@@ -11,7 +11,7 @@ categories = ["encoding", "no-std"]
 
 [features]
 default = ["std"]
-# `std` adds only the `std::error::Error` impl for DecodeError; everything else is `core` + `alloc`.
+# `std` adds only the `std::error::Error` impls for DecodeError and CodecError; everything else is `core` + `alloc`.
 std = ["num-bigint/std", "num-integer/std", "num-traits/std"]
 
 [dependencies]

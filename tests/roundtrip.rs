@@ -15,7 +15,7 @@ fn zero_is_first_word() {
 
 #[test]
 fn first_few_indices() {
-    // work=0, kid=1, long=2 — order in wordlist.rs
+    // work=0, kid=1, long=2: order in wordlist.rs
     assert_eq!(encode(1u64), "Kid");
     assert_eq!(encode(2u64), "Long");
     assert_eq!(decode("Kid").unwrap(), b(1));
